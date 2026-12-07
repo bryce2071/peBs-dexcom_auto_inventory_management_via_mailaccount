@@ -25,7 +25,7 @@
  *   titel: ""
  *   tab: sensoren | lieferungen | reklamationen
  */
-const DXK_VERSION = "1.3.5";
+const DXK_VERSION = "1.4.0";
 const WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 const NB = " ";
 const TABS = [
@@ -413,6 +413,44 @@ function icon(name) {
   return `<ha-icon icon="${name}"></ha-icon>`;
 }
 
+// Zugeklappte Erklärung; ob offen oder zu, merkt sich die Karte in m.hilfeOffen. Leere Punkte (false, "") fallen weg.
+export function hilfeHtml(m, key, titel, punkte, nachsatz = "") {
+  const offen = m.hilfeOffen && m.hilfeOffen.has(key);
+  return `<details class="pebs-hilfe" data-hilfe="${key}"${offen ? " open" : ""}><summary>${icon("mdi:help-circle-outline")}<span>${titel}</span><span class="pebs-hilfe-pfeil">${icon("mdi:chevron-down")}</span></summary><div class="pebs-hilfe-text"><ul>${punkte.filter(Boolean).map((p) => `<li>${p}</li>`).join("")}</ul>${nachsatz ? `<p>${nachsatz}</p>` : ""}</div></details>`;
+}
+
+export function hilfeAllgemeinHtml(m) {
+  return hilfeHtml(m, "allgemein", "Wichtig zu wissen", [
+    "Der Bestand je Modell rechnet sich so: Bestandsaufnahme (Inventur) plus Lieferungen minus gesetzte Sensoren. „Reicht bis“ schätzt, wann der letzte aufgebraucht ist.",
+    "Lieferungen, Versand, DHL-Meldungen und Support-Fälle liest die Integration selbst aus deinem Postfach (falls eingerichtet) – morgens, mittags und abends, nur lesend: nichts wird als gelesen markiert, verschoben oder gelöscht. Der Briefumschlag oben sieht sofort nach.",
+    "Einen Sensorwechsel erkennt sie selbst, wenn eine CGM-Integration das Ende der Sitzung meldet. Sonst „Neuer Sensor“: Das Foto vom Etikett füllt GTIN, REF, LOT, Herstell- und Verfallsdatum und Seriennummer aus.",
+    "Meldungen aufs Handy: Sensorwechsel fällig, neuer Sensor oder Transmitter erkannt, Sensor vorzeitig beendet, Transmitter wechseln, Lieferung überfällig, Bestand knapp, Ersatz fehlt, Folgerezept fällig – nachts mit Ruhezeit.",
+    "Alles lässt sich korrigieren: Eintrag antippen und ändern. Laufzeiten je Modell, welche Meldungen kommen, Ruhezeit, Vorlauf, wie lange Fotos bleiben und die Inventur stehen im Zahnrad.",
+    "Fotos vom Etikett bleiben nur einige Tage gespeichert (einstellbar) und liegen nicht öffentlich abrufbar.",
+  ]);
+}
+
+export function hilfeTabHtml(m) {
+  const titel = "So funktioniert's";
+  if (m.tab === "lieferungen") return hilfeHtml(m, "lieferungen", titel, [
+    "Lieferungen kommen von selbst aus den Mails: Ankündigung mit Folgerezept, Versand mit Versorgungszeitraum, Webshop-Bestellungen, DHL-Status (unterwegs, kommt heute, verspätet, zugestellt) und Ersatzlieferungen.",
+    "„Nächste Lieferung“ zeigt die angekündigte Sendung mit Zustellfrist. Antippen: „ist angekommen“, eigene Frist oder ausblenden.",
+    "„+ Lieferung“ trägt eine Sendung von Hand ein. „zuordnen?“ heißt: Die Mail war nicht eindeutig – antippen und Art und Anzahl ergänzen.",
+    "Lieferungen vor der letzten Bestandsaufnahme zählen nicht mehr zum Bestand.",
+  ]);
+  if (m.tab === "reklamationen") return hilfeHtml(m, "reklamationen", titel, [
+    "Reklamieren: Sensor (oder Transmitter) antippen → „Reklamieren“.",
+    "Support-Fälle aus den Mails ordnet die Integration selbst zu – mit Fallnummer und Antwort wie „Ersatz verschickt“. Ersatzbestellungen und Ersatzpakete (DHL) kommen zum offenen Fall.",
+    "Ein Fall bleibt offen, bis der Ersatz da ist; fehlt er zu lange, kommt eine Meldung.",
+  ]);
+  return hilfeHtml(m, "sensoren", titel, [
+    "„Neuer Sensor“ öffnet die Kamera, „Aus Galerie“ nimmt ein vorhandenes Foto, „von Hand“ geht ohne Foto. Der Code auf dem Etikett wird direkt im Browser gelesen.",
+    "Oben steht der laufende Sensor: Tag x von 10 (bzw. 15), Restzeit und Ende samt Nachlaufzeit. Antippen öffnet ihn zum Ändern.",
+    "Endet ein Sensor deutlich vor dem geplanten Ende (Standard mehr als 12 Stunden), fragt die Karte nach dem Grund und ob er reklamiert wurde – „Ja“ legt die Reklamation an.",
+    "G6: Die Kachel Transmitter zeigt Vorrat, den laufenden Transmitter und bis wann noch ein neuer Sensor damit startet. „Neuer Transmitter“ liest die Codes auf der Verpackung. Beim G7 steckt der Transmitter im Sensor.",
+  ]);
+}
+
 function fehlerText(err) {
   return (err && (err.message || (err.body && err.body.message) || err.code)) || String(err);
 }
@@ -763,9 +801,9 @@ export function karteHtml(m) {
   <button class="icon" data-a="einstellungen" title="Einstellungen"${d ? "" : " disabled"}>${icon("mdi:cog-outline")}</button>
 </div>
 ${status}
-${d ? heroHtml(m) + kachelnHtml(m) + hinweiseHtml(m) : ""}
+${d ? heroHtml(m) + kachelnHtml(m) + hinweiseHtml(m) + hilfeAllgemeinHtml(m) : ""}
 <div class="tabs" role="tablist">${TABS.map(([k, n]) => `<button role="tab" data-a="tab" data-v="${k}" class="${m.tab === k ? "an" : ""}" aria-selected="${m.tab === k}">${n}${k === "reklamationen" && d ? zaehler(d) : ""}</button>`).join("")}</div>
-<div class="inhalt">${inhalt}</div>
+<div class="inhalt">${d ? hilfeTabHtml(m) : ""}${inhalt}</div>
 </ha-card>`;
 }
 
@@ -1425,6 +1463,16 @@ ha-card { padding: 10px 12px 10px; }
 .summe { font-size: .78em; color: var(--secondary-text-color); margin: 10px 2px 0; line-height: 1.4; }
 .leer { color: var(--secondary-text-color); padding: 18px 8px; text-align: center; line-height: 1.6; }
 ha-icon { --mdc-icon-size: 20px; }
+details.pebs-hilfe { border: 1px dashed var(--divider-color); border-radius: 10px; padding: 6px 10px; margin: 8px 0; }
+details.pebs-hilfe > summary { cursor: pointer; list-style: none; display: flex; gap: 6px; align-items: center; color: var(--primary-color); font-size: .9em; font-weight: 500; }
+details.pebs-hilfe > summary::-webkit-details-marker { display: none; }
+details.pebs-hilfe > summary ha-icon { --mdc-icon-size: 18px; flex: none; }
+details.pebs-hilfe .pebs-hilfe-pfeil { margin-left: auto; display: inline-flex; transition: transform .2s; }
+details.pebs-hilfe[open] .pebs-hilfe-pfeil { transform: rotate(180deg); }
+.pebs-hilfe-text { font-size: .88em; line-height: 1.45; padding-top: 6px; color: var(--primary-text-color); }
+.pebs-hilfe-text ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+.pebs-hilfe-text p { margin: 6px 0 0; }
+.pebs-hilfe-text b { font-weight: 500; }
 `;
 
 const DIALOG_CSS = `
@@ -1533,6 +1581,16 @@ if (typeof HTMLElement !== "undefined" && typeof customElements !== "undefined" 
       this._dlg = null;
       this._dlgHost = null;
       this._gmailLaeuft = false;
+      this._hilfeOffen = new Set(); // offene Erklärungen (data-hilfe)
+      // Der Klick merkt den neuen Zustand sofort (falls gleich neu gezeichnet wird), „toggle“ gleicht danach ab.
+      this.shadowRoot.addEventListener("click", (e) => {
+        const d = e.target && e.target.closest ? e.target.closest("summary")?.parentElement : null;
+        if (d && d.dataset && d.dataset.hilfe) { if (d.open) this._hilfeOffen.delete(d.dataset.hilfe); else this._hilfeOffen.add(d.dataset.hilfe); }
+      }, true);
+      this.shadowRoot.addEventListener("toggle", (e) => {
+        const d = e.target;
+        if (d && d.dataset && d.dataset.hilfe) { if (d.open) this._hilfeOffen.add(d.dataset.hilfe); else this._hilfeOffen.delete(d.dataset.hilfe); }
+      }, true);
       this.shadowRoot.addEventListener("click", (e) => this._klick(e));
       this.shadowRoot.addEventListener("keydown", (e) => {
         const t = e.target;
@@ -1681,6 +1739,7 @@ if (typeof HTMLElement !== "undefined" && typeof customElements !== "undefined" 
         fehler: this._fehler,
         meldung: this._meldung,
         gmailLaeuft: this._gmailLaeuft,
+        hilfeOffen: this._hilfeOffen,
       };
     }
 
