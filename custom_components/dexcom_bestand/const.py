@@ -5,7 +5,7 @@ from __future__ import annotations
 DOMAIN = "dexcom_bestand"
 NAME = "Dexcom Sensorbestand"
 GERAET = "Dexcom"  # Gerätename; die Sensoren heißen damit „Dexcom Bestand“, „Dexcom Sensorende“, „Dexcom Lieferung“
-VERSION = "1.6.0"
+VERSION = "1.7.0"
 
 # Daten: <config>/dexcom/ (wie in der früheren Pyscript-Fassung)
 ORDNER = "dexcom"
