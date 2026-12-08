@@ -25,7 +25,7 @@
  *   titel: ""
  *   tab: sensoren | lieferungen | reklamationen
  */
-const DXK_VERSION = "1.4.0";
+const DXK_VERSION = "1.5.0";
 const WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 const NB = " ";
 const TABS = [
@@ -427,6 +427,7 @@ export function hilfeAllgemeinHtml(m) {
     "Meldungen aufs Handy: Sensorwechsel fällig, neuer Sensor oder Transmitter erkannt, Sensor vorzeitig beendet, Transmitter wechseln, Lieferung überfällig, Bestand knapp, Ersatz fehlt, Folgerezept fällig – nachts mit Ruhezeit.",
     "Alles lässt sich korrigieren: Eintrag antippen und ändern. Laufzeiten je Modell, welche Meldungen kommen, Ruhezeit, Vorlauf, wie lange Fotos bleiben und die Inventur stehen im Zahnrad.",
     "Fotos vom Etikett bleiben nur einige Tage gespeichert (einstellbar) und liegen nicht öffentlich abrufbar.",
+    "<b>Speichern:</b> Der Knopf in der Maske blinkt „Wird gespeichert …“ – danach meldet die Karte, was gespeichert ist. Klappt es nicht, zeigt der Knopf rot „✗ Nicht gespeichert“ und der Grund steht in der Maske.",
   ]);
 }
 
@@ -1568,8 +1569,184 @@ ha-icon { --mdc-icon-size: 20px; }
 
 // ---------- Element ----------
 
+// ------------------------------------------------------------------ Rückmeldung beim Speichern (gleich in allen peBs-Karten)
+// Der gedrückte Knopf blinkt „Wird gespeichert …“, danach steht dort „✓ Gespeichert“ oder „✗ Nicht gespeichert“ mit dem
+// Grund darunter. Der Zustand hängt am Merkmal des Knopfs (Aktion, Formular, Kennung, Beschriftung) und übersteht so
+// das Neuzeichnen der Karte. arbeit() meldet: false = nicht gespeichert, Text = nicht gespeichert mit Grund,
+// Fehler werfen = nicht gespeichert mit Fehlertext, null = abgebrochen bzw. Rückfrage (keine Anzeige),
+// alles andere = gespeichert.
+class PebsSpeichern {
+  constructor(wurzel) {
+    this.wurzel = wurzel;
+    this.stand = null;
+    this.geaendert = new Set();
+    try {
+      const blatt = new CSSStyleSheet();
+      blatt.replaceSync(PebsSpeichern.STIL);
+      wurzel.adoptedStyleSheets = [...wurzel.adoptedStyleSheets, blatt];
+    } catch (e) {
+      /* ohne eigenen Stil: nur der Text am Knopf wechselt */
+    }
+    this.beobachter = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => this.anwenden());
+  }
+
+  static merkmal(knopf) {
+    const attr = (el) => [...el.attributes]
+      .filter((a) => /^(data-|id$|name$|value$|type$)/.test(a.name))
+      .map((a) => `${a.name}=${a.value}`).join(",");
+    const teile = [`${knopf.tagName}[${attr(knopf)}]`];
+    const form = knopf.closest("form");
+    if (form) {
+      teile.push(`form[${attr(form)}]`);
+      form.querySelectorAll('input[type="hidden"]').forEach((i) => teile.push(`${i.name}=${i.value}`));
+    }
+    for (let el = knopf.parentElement; el; el = el.parentElement) {
+      const d = el.dataset || {};
+      if (el !== form && (d.id || d.key || d.uid)) {
+        teile.push(`${el.tagName}[${d.id || ""},${d.key || ""},${d.uid || ""}]`);
+        break;
+      }
+    }
+    teile.push(knopf._pebsSp ? knopf._pebsSp.text : (knopf.textContent || "").trim());
+    return teile.join("|");
+  }
+
+  // arbeit ausführen und den Stand am Knopf zeigen; texte: {laeuft, ok, fehler} ersetzt die Standardtexte
+  async speichern(knopf, arbeit, texte = {}) {
+    if (!knopf || !knopf.isConnected) return arbeit();
+    const merkmal = PebsSpeichern.merkmal(knopf);
+    if (this.stand && this.stand.merkmal === merkmal && this.stand.phase === "laeuft") return undefined; // läuft schon
+    this.beenden();
+    const s = {
+      merkmal, phase: "laeuft", grund: "",
+      texte: { laeuft: "Wird gespeichert …", ok: "✓ Gespeichert", fehler: "✗ Nicht gespeichert", ...texte },
+    };
+    this.stand = s;
+    this.anwenden();
+    const beginn = Date.now();
+    let ergebnis;
+    let grund = "";
+    try {
+      ergebnis = await arbeit();
+    } catch (e) {
+      ergebnis = false;
+      grund = String(e?.message || e || "");
+    }
+    if (ergebnis === null && !grund) {
+      if (this.stand === s) this.beenden();
+      return null;
+    }
+    if (typeof ergebnis === "string") grund = ergebnis;
+    const ok = ergebnis !== false && typeof ergebnis !== "string" && !grund;
+    const rest = 450 - (Date.now() - beginn); // „Wird gespeichert …“ kurz sichtbar lassen
+    if (rest > 0) await new Promise((fertig) => setTimeout(fertig, rest));
+    if (this.stand !== s) return ergebnis;
+    s.phase = ok ? "ok" : "fehler";
+    s.grund = ok ? "" : grund;
+    this.anwenden();
+    clearTimeout(this.uhr);
+    this.uhr = setTimeout(() => {
+      if (this.stand === s) this.beenden();
+    }, ok ? 2500 : 6000);
+    return ergebnis;
+  }
+
+  anwenden() {
+    const s = this.stand;
+    if (!s || !this.wurzel) return;
+    this.beobachter?.disconnect();
+    try {
+      for (const k of this.wurzel.querySelectorAll("button")) {
+        const merk = k._pebsSp ? k._pebsSp.merkmal : PebsSpeichern.merkmal(k);
+        if (merk === s.merkmal) this.zeigen(k, s);
+      }
+    } finally {
+      this.beobachter?.observe(this.wurzel, { childList: true, subtree: true });
+    }
+  }
+
+  zeigen(k, s) {
+    if (!k._pebsSp) {
+      k._pebsSp = { merkmal: s.merkmal, html: k.innerHTML, text: (k.textContent || "").trim(), phase: "" };
+      this.geaendert.add(k);
+    }
+    if (k._pebsSp.phase === s.phase) return;
+    k._pebsSp.phase = s.phase;
+    k.classList.remove("pebs-sp-laeuft", "pebs-sp-ok", "pebs-sp-fehler");
+    k.classList.add(`pebs-sp-${s.phase}`);
+    k.textContent = s.texte[s.phase];
+    if (s.phase === "laeuft") k.setAttribute("aria-busy", "true");
+    else k.removeAttribute("aria-busy");
+    // Liegt der Knopf nach dem Neuzeichnen in einem zugeklappten Bereich, steht der Stand an dessen Überschrift
+    let zu = null;
+    for (let el = k.parentElement; el && el !== this.wurzel; el = el.parentElement) {
+      if (el.tagName === "DETAILS" && !el.open) zu = el;
+    }
+    const ueberschrift = zu && zu.querySelector(":scope > summary");
+    k._pebsSpMarke?.remove();
+    k._pebsSpMarke = null;
+    if (ueberschrift) {
+      const m = document.createElement("span");
+      m.className = `pebs-sp-marke pebs-sp-${s.phase}`;
+      m.textContent = s.texte[s.phase];
+      ueberschrift.appendChild(m);
+      k._pebsSpMarke = m;
+    }
+    k._pebsSpGrund?.remove();
+    if (s.phase === "fehler" && s.grund) {
+      const g = document.createElement("span");
+      g.className = "pebs-sp-grund";
+      g.setAttribute("role", "alert");
+      g.textContent = s.grund;
+      if (k.parentElement) k.parentElement.appendChild(g); // unter die Knopfreihe, nicht zwischen die Knöpfe
+      else k.insertAdjacentElement("afterend", g);
+      k._pebsSpGrund = g;
+    }
+  }
+
+  beenden() {
+    clearTimeout(this.uhr);
+    this.stand = null;
+    this.beobachter?.disconnect();
+    for (const k of this.geaendert) {
+      k._pebsSpGrund?.remove();
+      k._pebsSpMarke?.remove();
+      if (k.isConnected && k._pebsSp) {
+        k.innerHTML = k._pebsSp.html;
+        k.classList.remove("pebs-sp-laeuft", "pebs-sp-ok", "pebs-sp-fehler");
+        k.removeAttribute("aria-busy");
+      }
+      delete k._pebsSp;
+      delete k._pebsSpGrund;
+      delete k._pebsSpMarke;
+    }
+    this.geaendert.clear();
+  }
+}
+PebsSpeichern.STIL = `
+  .pebs-sp-laeuft { pointer-events:none; cursor:progress; animation:pebs-sp-blinken .9s ease-in-out infinite; }
+  .pebs-sp-ok { background:var(--success-color, #43a047) !important; border-color:var(--success-color, #43a047) !important; color:#fff !important; }
+  .pebs-sp-fehler { background:var(--error-color, #db4437) !important; border-color:var(--error-color, #db4437) !important; color:#fff !important; }
+  .pebs-sp-marke { display:inline-block; margin-left:8px; padding:1px 8px; border-radius:10px; font-size:.78rem; font-weight:600; vertical-align:middle; }
+  .pebs-sp-grund { display:block; flex-basis:100%; margin-top:4px; color:var(--error-color, #db4437); font-size:.8rem; line-height:1.3; }
+  @keyframes pebs-sp-blinken { 50% { opacity:.35; } }
+  @media (prefers-reduced-motion: reduce) { .pebs-sp-laeuft { animation:none; opacity:.6; } }
+`;
+
+// Knöpfe in der Maske, die etwas speichern – sie zeigen „Wird gespeichert …“, dann ✓ oder ✗
+const DXK_SPEICHERN = new Set(["sensor-speichern", "rek-speichern", "vorzeitig-speichern", "lief-speichern", "fall-speichern",
+  "tx-speichern", "tx-zaehlen-speichern", "naechste-frist-speichern", "rezept-termin", "inventur-speichern", "einst-speichern"]);
+
 if (typeof HTMLElement !== "undefined" && typeof customElements !== "undefined" && !customElements.get("dexcom-karte")) {
   class DexcomKarte extends HTMLElement {
+    // Rückmeldung beim Speichern in der Maske; die Maske wird jedes Mal neu angelegt
+    get _spDlg() {
+      const wurzel = this._dlgHost && this._dlgHost.shadowRoot;
+      if (!wurzel) return null;
+      if (!this.__spDlg || this.__spDlg.wurzel !== wurzel) this.__spDlg = new PebsSpeichern(wurzel);
+      return this.__spDlg;
+    }
+
     constructor() {
       super();
       this.attachShadow({ mode: "open" });
@@ -2066,7 +2243,21 @@ if (typeof HTMLElement !== "undefined" && typeof customElements !== "undefined" 
       if (geaendert && (el.type === "checkbox" || el.tagName === "SELECT")) this._dialogRender(false);
     }
 
+    // Speichern-Knöpfe laufen über die Rückmeldung; ob es geklappt hat, zeigt _dlgFehler (Grund steht in der Maske)
     _dlgKlick(e) {
+      const el = e.composedPath().find((x) => x && x.dataset && x.dataset.a);
+      const a = el && el.dataset.a;
+      const sp = a && DXK_SPEICHERN.has(a) && this._dlg && !this._dlg.busy && !el.disabled ? this._spDlg : null;
+      if (!sp) return this._dlgAktion(e);
+      sp.speichern(el, async () => {
+        this._spFehlschlag = false;
+        const r = await this._dlgAktion(e);
+        return this._spFehlschlag || r === null ? false : true;
+      });
+      return undefined;
+    }
+
+    _dlgAktion(e) {
       const pfad = e.composedPath();
       const el = pfad.find((x) => x && x.dataset && x.dataset.a);
       if (!el || !this._dlg) return;
@@ -2504,6 +2695,7 @@ if (typeof HTMLElement !== "undefined" && typeof customElements !== "undefined" 
     }
 
     _dlgFehler(text) {
+      this._spFehlschlag = true; // für die Rückmeldung am Speichern-Knopf
       if (!this._dlg) return;
       this._dlg.busy = false;
       this._dlg.fehler = text;
