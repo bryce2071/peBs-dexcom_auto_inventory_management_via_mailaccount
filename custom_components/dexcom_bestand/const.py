@@ -5,7 +5,7 @@ from __future__ import annotations
 DOMAIN = "dexcom_bestand"
 NAME = "Dexcom Sensorbestand"
 GERAET = "Dexcom"  # Gerätename; die Sensoren heißen damit „Dexcom Bestand“, „Dexcom Sensorende“, „Dexcom Lieferung“
-VERSION = "1.9.0"
+VERSION = "1.10.0"
 
 # Daten: <config>/dexcom/ (wie in der früheren Pyscript-Fassung)
 ORDNER = "dexcom"
@@ -29,9 +29,11 @@ PANEL_PFAD = "dexcom-bestand"
 PANEL_ELEMENT = "dexcom-panel"
 
 # Einrichtung (Optionen des Eintrags)
-CONF_MAIL = "mail"  # "imap:<entry_id>" | "eigen" | "keine"
+CONF_MAIL = "mail"  # "imap:<entry_id>" | "eigen" | "assistent" | "keine"
 MAIL_EIGEN = "eigen"
 MAIL_KEINE = "keine"
+MAIL_ASSISTENT = "assistent"  # Mails kommen vom peBs Assistenten (sein Postfach, ab Assistent 1.20.0)
+ASSISTENT_DOMAIN = "pebs_assistent"
 CONF_SERVER = "server"
 CONF_PORT = "port"
 CONF_BENUTZER = "benutzer"
@@ -79,6 +81,7 @@ DIENSTE = (
     "pruefen",
     "test_push",
     "mails",
+    "mails_uebernehmen",
 )
 
 # Uhrzeiten

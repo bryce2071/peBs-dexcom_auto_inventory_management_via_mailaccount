@@ -25,7 +25,7 @@
  *   titel: ""
  *   tab: sensoren | lieferungen | reklamationen
  */
-const DXK_VERSION = "1.9.0";
+const DXK_VERSION = "1.10.0";
 const DXK_HERKUNFT = "peBs Dexcom Sensorbestand";
 const WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 const NB = " ";
@@ -421,9 +421,12 @@ export function hilfeHtml(m, key, titel, punkte, nachsatz = "") {
 }
 
 export function hilfeAllgemeinHtml(m) {
+  const assistent = ((m.daten && m.daten.gmail) || {}).quelle === "assistent";
   return hilfeHtml(m, "allgemein", "Wichtig zu wissen", [
     "Der Bestand je Modell rechnet sich so: Bestandsaufnahme (Inventur) plus Lieferungen minus gesetzte Sensoren. „Reicht bis“ schätzt, wann der letzte aufgebraucht ist.",
-    "Lieferungen, Versand, DHL-Meldungen und Support-Fälle liest die Integration selbst aus deinem Postfach (falls eingerichtet) – morgens, mittags und abends, nur lesend: nichts wird als gelesen markiert, verschoben oder gelöscht. Der Briefumschlag oben sieht sofort nach.",
+    assistent
+      ? "Lieferungen, Versand, DHL-Meldungen und Support-Fälle kommen vom <b>peBs Assistenten</b>: Er sieht dein Postfach alle 10 Minuten und bei jeder neuen Mail an (nur lesend) und gibt Mails von Dexcom und DHL-Mails zu Dexcom-Sendungen gleich hierher – dort stehen sie auch im Reiter „E-Mails“. Der Briefumschlag oben lässt ihn sofort nachsehen; „Alle neu einlesen“ (Zahnrad › Mails) liest alle Dexcom-Mails seit dem eingestellten Tag über ihn noch einmal."
+      : "Lieferungen, Versand, DHL-Meldungen und Support-Fälle liest die Integration selbst aus deinem Postfach (falls eingerichtet) – morgens, mittags und abends, nur lesend: nichts wird als gelesen markiert, verschoben oder gelöscht. Der Briefumschlag oben sieht sofort nach. Hat der peBs Assistent ein Postfach, kann er das übernehmen (Integration → Konfigurieren → Postfach „Über den peBs Assistenten“).",
     "Einen Sensorwechsel erkennt sie selbst, wenn eine CGM-Integration das Ende der Sitzung meldet. Sonst „Neuer Sensor“: Das Foto vom Etikett füllt GTIN, REF, LOT, Herstell- und Verfallsdatum und Seriennummer aus.",
     "Meldungen aufs Handy: Sensorwechsel fällig, neuer Sensor oder Transmitter erkannt, Sensor vorzeitig beendet, Transmitter wechseln, Lieferung überfällig, Bestand knapp, Ersatz fehlt, Folgerezept fällig – nachts mit Ruhezeit.",
     "Alles lässt sich korrigieren: Eintrag antippen und ändern. Laufzeiten je Modell, welche Meldungen kommen, Ruhezeit, Vorlauf, wie lange Fotos bleiben und die Inventur stehen im Zahnrad.",
@@ -1351,7 +1354,7 @@ ${feld("Fotos behalten", eingabe("foto_tage", f.foto_tage, { type: "number", mod
 ${feld("Handy", eingabe("notify", f.notify, { ph: "mobile_app_…" }), `notify-Dienst · <button class="link" data-a="test-push">Test senden</button>`)}
 ${schalter("erkennung", f.erkennung, "Sensor- und Transmitterwechsel automatisch erkennen", "über die CGM-Entitäten (Auswahl unter Integration → Konfigurieren)")}
 <div class="abschnitt">Mails</div>
-<div class="info klein">${icon("mdi:email-outline")}<span>${g.fehler ? esc(g.fehler) + " · " : ""}${g.mails || 0} Mails von Dexcom, Support und DHL seit ${esc(datumText(f.gmail_ab, tz))}${g.stand ? `, zuletzt geprüft ${esc(tagZeit(g.stand, tz, m.heute))}` : ""}.${g.neueste ? ` Neueste Mail: ${esc(tagZeit(g.neueste.datum, tz, m.heute))} · ${esc(g.neueste.text)}.` : ""} Nur lesen – nichts wird markiert oder verschoben.</span></div>
+<div class="info klein">${icon("mdi:email-outline")}<span>${g.fehler ? esc(g.fehler) + " · " : ""}${g.mails || 0} Mails von Dexcom, Support und DHL seit ${esc(datumText(f.gmail_ab, tz))}${g.stand ? `, zuletzt ${g.quelle === "assistent" ? "neue bekommen" : "geprüft"} ${esc(tagZeit(g.stand, tz, m.heute))}` : ""}.${g.neueste ? ` Neueste Mail: ${esc(tagZeit(g.neueste.datum, tz, m.heute))} · ${esc(g.neueste.text)}.` : ""} ${g.quelle === "assistent" ? "Das Postfach sieht der peBs Assistent an (alle 10 Minuten, nur lesend) und gibt die Dexcom-Mails gleich hierher; „Jetzt prüfen“ lässt ihn sofort nachsehen." : "Nur lesen – nichts wird markiert oder verschoben."}</span></div>
 <div class="aktionen">${knopf("gmail-dlg", "Jetzt prüfen", "", d, "mdi:email-search-outline").replace("<button ", '<button data-pebs-ak data-pebs-ak-text="Wird geprüft …|Geprüft|Nicht geprüft" ')}${knopf("gmail-neu", "Alle neu einlesen", "", d, "mdi:refresh").replace("<button ", '<button data-pebs-ak data-pebs-ak-text="Wird eingelesen …|Eingelesen|Nicht eingelesen" ')}</div>
 ${meld ? `<div class="abschnitt">Letzte Meldungen</div>${meld}` : ""}
 ${pk ? `<div class="abschnitt">Papierkorb</div>${pk}` : ""}

@@ -3,7 +3,8 @@
 Behält deine Dexcom-CGM-Sensoren im Blick: wie viele noch im Haus sind, wie lange der aktuelle
 Sensor läuft, wann die nächste Lieferung kommt, welche Reklamation noch auf Ersatz wartet und wann
 das Folgerezept fällig ist. Lieferungen, Versand, DHL-Meldungen und Support-Fälle liest die
-Integration selbst aus deinem Postfach – nur lesend.
+Integration selbst aus deinem Postfach – nur lesend – oder bekommt sie vom
+[peBs Assistenten](https://github.com/bryce2071/peBs-Assistent), der alle eingehenden Mails ansieht.
 
 *English: Keeps track of your Dexcom CGM sensors in Home Assistant – stock, current sensor, deliveries
 (read from your mailbox), complaints/replacements and prescription reminders. German user interface;
@@ -56,8 +57,8 @@ mail recognition is tuned to German Dexcom, Dexcom webshop and DHL mails.*
 
 - Home Assistant 2025.1 oder neuer.
 - Ein Postfach, in dem die Dexcom-Mails ankommen: Gmail (mit App-Passwort), jedes andere
-  IMAP-Postfach oder eine schon eingerichtete IMAP-Integration. Ohne Postfach geht es auch –
-  Lieferungen trägst du dann von Hand ein.
+  IMAP-Postfach oder eine schon eingerichtete IMAP-Integration – oder der peBs Assistent (ab 1.20.0) mit
+  seinem Postfach. Ohne Postfach geht es auch – Lieferungen trägst du dann von Hand ein.
 - Optional für die automatische Erkennung des Sensorwechsels: eine CGM-Integration mit einem
   Zeitstempel-Sensor für das Ende der Sensorsitzung, z. B.
   [Sugar Sense](https://github.com/sugarsense/ha-sugarsense) (im Marketplace).
@@ -72,8 +73,8 @@ mail recognition is tuned to German Dexcom, Dexcom webshop and DHL mails.*
    *Integration*), dann **peBs Dexcom Sensorbestand** installieren und Home Assistant neu starten.
 2. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Dexcom Sensorbestand**.
 3. Der Einrichtungsdialog fragt alles Nötige ab:
-   - **Postfach:** eine vorhandene IMAP-Integration, eigene Zugangsdaten oder ohne Postfach – dazu,
-     ab welchem Datum Mails berücksichtigt werden.
+   - **Postfach:** über den peBs Assistenten (wenn er ein Postfach hat), eine vorhandene IMAP-Integration,
+     eigene Zugangsdaten oder ohne Postfach – dazu, ab welchem Datum Mails berücksichtigt werden.
    - **Zugangsdaten** (bei eigenen Zugangsdaten): Server, Port, Benutzer, Passwort, optional Ordner.
      Die Anmeldung wird sofort geprüft.
    - **Sensorwechsel und Benachrichtigungen:** den Sensorende-Sensor deiner CGM-Integration (Sugar Sense
@@ -88,6 +89,17 @@ Postfach, Sensorende, Handy, Mail-Zeitraum, Seitenleiste und das Ziel der Benach
 sich jederzeit unter **Integration → Konfigurieren** ändern. Alles Weitere (Laufzeiten je Modell,
 welche Meldungen kommen, Ruhezeit, Vorlauf, Aufbewahrung der Fotos, Inventur) steht in der Karte unter
 **Einstellungen**.
+
+### Über den peBs Assistenten
+
+Hat der [peBs Assistent](https://github.com/bryce2071/peBs-Assistent) ein Postfach (dort Einstellungen ›
+E-Mail-Postfach), sieht er alle eingehenden Mails alle 10 Minuten und bei jeder neuen Mail an. Mails von Dexcom, dem
+Dexcom-Support und DHL-Mails zu Dexcom-Sendungen gibt er sofort an diese Integration weiter (Dienst
+`dexcom_bestand.mails_uebernehmen`) – ohne Claude, und in seinem Reiter „E-Mails“ steht, was hier erkannt wurde.
+Mit der Quelle **Über den peBs Assistenten** liest diese Integration selbst nichts mehr aus dem Postfach: Der
+Briefumschlag in der Karte („Jetzt prüfen“) lässt den Assistenten nachsehen (`pebs_assistent.mails_abrufen`),
+„Alle neu einlesen“ und eine geänderte Erkennung lesen alle Dexcom-Mails seit dem eingestellten Tag über
+`pebs_assistent.postfach_lesen` noch einmal. Die festen Abrufzeiten entfallen.
 
 ### Gmail: App-Passwort
 
@@ -146,10 +158,11 @@ actions:
 | `dexcom_bestand.transmitter` | G6-Transmitter eintragen, ändern, löschen oder den Vorrat zählen |
 | `dexcom_bestand.rezept` | Folgerezept als verschickt markieren oder den Termin von Hand setzen |
 | `dexcom_bestand.einstellungen` | Einstellungen ändern |
-| `dexcom_bestand.gmail` | Postfach jetzt prüfen (sonst 07:35, 12:35 und 18:35 Uhr sowie bei neuen Mails laut IMAP-Integration) |
+| `dexcom_bestand.gmail` | Postfach jetzt prüfen (sonst 07:35, 12:35 und 18:35 Uhr sowie bei neuen Mails laut IMAP-Integration; über den peBs Assistenten: ihn nachsehen lassen, mit `neu` alles neu einlesen) |
 | `dexcom_bestand.pruefen` | fällige Benachrichtigungen anzeigen (Probelauf) oder senden |
 | `dexcom_bestand.test_push` | Test-Benachrichtigung ans Handy |
 | `dexcom_bestand.mails` | passende Mails im Postfach ansehen (zur Fehlersuche) |
+| `dexcom_bestand.mails_uebernehmen` | für den peBs Assistenten: Mails `[{uid, datum, von, betreff, text}]` erkennen und übernehmen; Antwort je UID `typ` und `text` |
 
 ## Datenschutz
 
@@ -157,7 +170,8 @@ actions:
   abgerufen – nichts wird als gelesen markiert, verschoben oder gelöscht. Gesucht wird nur nach
   Mails von dexcom.com, dem Dexcom-Support und DHL-Mails zu Dexcom-Sendungen.
 - Die Zugangsdaten liegen wie bei anderen Integrationen in der Home-Assistant-Konfiguration.
-- Es gibt keinen Cloud-Dienst außer deinem eigenen Postfach.
+- Es gibt keinen Cloud-Dienst außer deinem eigenen Postfach. Über den peBs Assistenten gehen die Dexcom-Mails nur
+  innerhalb von Home Assistant hin und her; an Claude gehen sie dort nicht (sie sind vorsortiert).
 
 ## Daten und Sicherung
 

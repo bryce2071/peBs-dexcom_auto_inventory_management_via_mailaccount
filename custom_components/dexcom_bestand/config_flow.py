@@ -54,7 +54,9 @@ from .const import (
     CONF_TRANSMITTER_ID,
     CONF_SERVER,
     DATEINAME,
+    ASSISTENT_DOMAIN,
     DOMAIN,
+    MAIL_ASSISTENT,
     MAIL_EIGEN,
     MAIL_KEINE,
     NAME,
@@ -86,8 +88,17 @@ def _imap_eintraege(hass: HomeAssistant) -> list[ConfigEntry]:
     return list(hass.config_entries.async_entries("imap"))
 
 
+def _assistent_da(hass: HomeAssistant) -> bool:
+    """peBs Assistent ab 1.20.0 (mit Postfach-Diensten)."""
+    return hass.services.has_service(ASSISTENT_DOMAIN, "postfach_lesen")
+
+
 def _mail_optionen(hass: HomeAssistant) -> list[SelectOptionDict]:
-    optionen = [
+    optionen = []
+    if _assistent_da(hass):
+        optionen.append(SelectOptionDict(value=MAIL_ASSISTENT, label="Über den peBs Assistenten (sein Postfach – "
+                                                                      "er gibt die Dexcom-Mails gleich hierher)"))
+    optionen += [
         SelectOptionDict(value="imap:" + e.entry_id, label="IMAP-Integration: " + (e.title or e.data.get("username") or e.entry_id))
         for e in _imap_eintraege(hass)
     ]
@@ -274,7 +285,9 @@ class DexcomConfigFlow(ConfigFlow, domain=DOMAIN):
             quelle = user_input[CONF_MAIL]
             if quelle == MAIL_EIGEN:
                 return await self.async_step_zugang()
-            if quelle.startswith("imap:"):
+            if quelle == MAIL_ASSISTENT and not _assistent_da(self.hass):
+                fehler["base"] = "assistent"
+            elif quelle.startswith("imap:"):
                 zugang = _zugang_aus_imap(self.hass, quelle)
                 f = await _zugang_testen(self.hass, zugang) if zugang else "verbindung"
                 if f is None:
@@ -404,7 +417,9 @@ class DexcomOptionsFlow(OptionsFlow):
             quelle = user_input[CONF_MAIL]
             if quelle == MAIL_EIGEN:
                 return await self.async_step_zugang()
-            if quelle.startswith("imap:"):
+            if quelle == MAIL_ASSISTENT and not _assistent_da(self.hass):
+                fehler["base"] = "assistent"
+            elif quelle.startswith("imap:"):
                 zugang = _zugang_aus_imap(self.hass, quelle)
                 f = await _zugang_testen(self.hass, zugang) if zugang else "verbindung"
                 if f is None:
@@ -414,7 +429,8 @@ class DexcomOptionsFlow(OptionsFlow):
                 return await self._fertig()
         werte = {**aktuell, **(user_input or {})}
         mail_wert = werte.get(CONF_MAIL) or MAIL_KEINE
-        if mail_wert.startswith("imap:") and _zugang_aus_imap(self.hass, mail_wert) is None:
+        if (mail_wert.startswith("imap:") and _zugang_aus_imap(self.hass, mail_wert) is None) or (
+                mail_wert == MAIL_ASSISTENT and not _assistent_da(self.hass)):
             mail_wert = _mail_standard(self.hass)
         schema = vol.Schema(
             {

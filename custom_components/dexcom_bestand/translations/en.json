@@ -9,7 +9,7 @@
           "mails_ab": "Consider mails from"
         },
         "data_description": {
-          "mail": "An existing IMAP integration, your own credentials (e.g. Gmail with an app password) or no mailbox.",
+          "mail": "Via peBs Assistent (recommended if it has a mailbox – it passes Dexcom mails on right away), an existing IMAP integration, own credentials or no mailbox.",
           "mails_ab": "Older mails are not read."
         }
       },
@@ -59,7 +59,8 @@
     "error": {
       "pyscript_aktiv": "The pyscript version (pyscript/dexcom.py) is still running. Please remove it first.",
       "anmeldung": "Login failed – check user and password (Gmail: use an app password).",
-      "verbindung": "Server not reachable or folder missing."
+      "verbindung": "Server not reachable or folder missing.",
+      "assistent": "peBs Assistent (1.20.0 or newer) is not set up – choose a mailbox there first or pick another source here."
     },
     "abort": {
       "already_configured": "Already configured.",
@@ -84,7 +85,8 @@
         },
         "data_description": {
           "transmitter_ende": "Timestamp sensor with the end of the running G6 transmitter (e.g. from YourLoops/DBLG1). When it changes, a new transmitter is recorded automatically. Empty = enter it in the card.",
-          "transmitter_id": "Entity holding the transmitter serial number (attribute transmitter_id or its state)."
+          "transmitter_id": "Entity holding the transmitter serial number (attribute transmitter_id or its state).",
+          "mail": "Via peBs Assistent (recommended if it has a mailbox – it passes Dexcom mails on right away), an existing IMAP integration, own credentials or no mailbox."
         }
       },
       "zugang": {
@@ -101,7 +103,8 @@
     },
     "error": {
       "anmeldung": "Login failed.",
-      "verbindung": "Server not reachable or folder missing."
+      "verbindung": "Server not reachable or folder missing.",
+      "assistent": "peBs Assistent (1.20.0 or newer) is not set up – choose a mailbox there first or pick another source here."
     }
   },
   "services": {
@@ -526,6 +529,16 @@
         "zeit": {
           "name": "Zeitpunkt",
           "description": "Bei zaehlen: Zeitpunkt der Zählung (Standard jetzt)."
+        }
+      }
+    },
+    "mails_uebernehmen": {
+      "name": "Take over mails from peBs Assistent",
+      "description": "For peBs Assistent: recognise and store mails from its mailbox ({\"mails\": [{uid, datum, von, betreff, text}]}). Response per UID: typ (\"andere\" = not relevant) and a short text.",
+      "fields": {
+        "mails": {
+          "name": "Mails",
+          "description": "List with uid, datum, von, betreff, text."
         }
       }
     }

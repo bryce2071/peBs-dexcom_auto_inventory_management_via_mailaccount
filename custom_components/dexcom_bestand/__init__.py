@@ -4,13 +4,14 @@ Aufbau
 - Daten: <config>/dexcom/dexcom.json (Sensoren, Lieferungs-Korrekturen, Inventur, Rezept,
   Einstellungen, gesendete Meldungen, Papierkorb), Mail-Zwischenspeicher mails.json,
   Etikett-Fotos im Unterordner fotos, tägliche Sicherung sicherung-JJJJ-MM-TT.json (14 Tage).
-- Mails: liest Ankündigungen, Versand, Webshop, DHL und Support-Fälle selbst aus dem Postfach
-  (eigene IMAP-Zugangsdaten oder die einer IMAP-Integration), nur lesend.
+- Mails: liest Ankündigungen, Versand, Webshop, DHL und Support-Fälle aus dem Postfach (eigene IMAP-Zugangsdaten
+  oder die einer IMAP-Integration), nur lesend – oder bekommt sie vom peBs Assistenten (Quelle „assistent“: Dienst
+  mails_uebernehmen; „Mails holen“ ruft pebs_assistent.mails_abrufen, „Alle neu einlesen“ pebs_assistent.postfach_lesen).
 - Sensorwechsel: optional über den Sensorende-Sensor einer CGM-Integration (z. B. Sugar Sense).
 - Anzeige: sensor.dexcom_bestand, sensor.dexcom_sensor_ende, sensor.dexcom_lieferung.
 - Karte: custom:dexcom-karte (wird automatisch geladen), optional eigener Eintrag in der Seitenleiste.
 - Dienste: dexcom_bestand.liste, sensor, foto, reklamation, vorzeitig, fall, lieferung, loeschen, inventur,
-  transmitter, rezept, einstellungen, gmail, pruefen, test_push, mails.
+  transmitter, rezept, einstellungen, gmail, pruefen, test_push, mails, mails_uebernehmen.
 """
 
 from __future__ import annotations

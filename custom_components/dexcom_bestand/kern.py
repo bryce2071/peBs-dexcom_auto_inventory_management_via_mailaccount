@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import logging
+import re
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -27,6 +28,7 @@ from homeassistant.util import dt as dt_util
 from . import logik as L
 from . import mail, speicher
 from .const import (
+    ASSISTENT_DOMAIN,
     CONF_ANFANG,
     CONF_BENUTZER,
     CONF_MAIL,
@@ -40,6 +42,7 @@ from .const import (
     DATEINAME,
     FOTO_MAX,
     FOTOORDNER,
+    MAIL_ASSISTENT,
     MAIL_EIGEN,
     MAIL_KEINE,
     MAIL_ZEITEN,
@@ -100,6 +103,25 @@ class DexcomKern:
 
     async def _ex(self, funktion, *args):
         return await self.hass.async_add_executor_job(funktion, *args)
+
+    @property
+    def ueber_assistent(self) -> bool:
+        """Mails kommen vom peBs Assistenten (dessen Postfach) statt aus einem eigenen Abruf."""
+        return self.mail_quelle == MAIL_ASSISTENT
+
+    def _assistent_da(self) -> bool:
+        return self.hass.services.has_service(ASSISTENT_DOMAIN, "postfach_lesen")
+
+    async def _assistent(self, dienst: str, daten: dict) -> dict:
+        """Dienst des peBs Assistenten aufrufen; Antwort als dict (Fehler → {"ok": False, "fehler"})."""
+        if not self._assistent_da():
+            return {"ok": False, "fehler": "Der peBs Assistent ist nicht eingerichtet oder zu alt (ab 1.20.0)."}
+        try:
+            erg = await self.hass.services.async_call(ASSISTENT_DOMAIN, dienst, daten, blocking=True,
+                                                      return_response=True)
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "fehler": "peBs Assistent: " + str(exc)[:180]}
+        return erg if isinstance(erg, dict) else {"ok": False, "fehler": "peBs Assistent: keine Antwort"}
 
     def _auswerten(self, jetzt: datetime | None = None) -> dict:
         return L._auswerten(self.daten, self.mails["mails"], jetzt or dt_util.now(), self._tz())
@@ -408,6 +430,8 @@ class DexcomKern:
     async def async_gmail(self, neu: bool = False) -> dict:
         """Neue Dexcom-, Support- und DHL-Mails lesen (mit „neu“ alle noch einmal – automatisch auch einmal nach
         einem Update mit geänderter Erkennung, damit schon gelesene Mails neu ausgewertet werden)."""
+        if self.ueber_assistent:
+            return await self._async_gmail_assistent(neu)
         async with self._mail_sperre:
             mc = self.mails
             z = self.zugang()
@@ -454,6 +478,79 @@ class DexcomKern:
             # „neu_neueste“: die neueste aus diesem Lauf – für die Rückmeldung in der Karte
             return {"ok": True, "neu": len(r["neu"]), "treffer": len(r["uids"]), "erkannt": zaehl,
                     "neueste": L._neueste_mail(mc["mails"], self._tz()), "neu_neueste": L._neueste_mail(r["neu"], self._tz())}
+
+    async def _async_gmail_assistent(self, neu: bool) -> dict:
+        """Quelle „peBs Assistent“: Er sieht im Postfach nach und gibt neue Dexcom-Mails über mails_uebernehmen
+        hierher (während des Aufrufs – deshalb ohne Sperre, sonst warteten beide aufeinander). „neu“ (oder eine
+        geänderte Erkennung) liest alle Dexcom-Mails seit gmail_ab über postfach_lesen noch einmal."""
+        mc = self.mails
+        if not neu and mc.get("erkennung") != L.ERKENNUNG:
+            neu = True
+            if mc["mails"]:
+                _LOGGER.info("Dexcom: Mail-Erkennung geändert – lese alle Mails neu (über den peBs Assistenten)")
+        if neu:
+            return await self._async_alle_ueber_assistent()
+        vorher = {u: dict(m) for u, m in mc["mails"].items()}
+        erg = await self._assistent("mails_abrufen", {"grund": "dexcom"})
+        if not erg.get("ok"):
+            mc["fehler"] = str(erg.get("fehler") or "Postfach im peBs Assistenten nicht erreichbar")[:250]
+            _LOGGER.warning("Dexcom: %s", mc["fehler"])
+            self.veroeffentlichen()
+            return {"ok": False, "fehler": mc["fehler"]}
+        async with self._mail_sperre:
+            neue = {u: m for u, m in mc["mails"].items() if vorher.get(u) != m}
+            mc["stand"] = L._iso(dt_util.now())
+            mc["treffer"] = len(mc["mails"])
+            mc["fehler"] = ""
+            await self._async_mails_speichern()
+        self.veroeffentlichen()
+        zaehl: dict[str, int] = {}
+        for m in neue.values():
+            zaehl[m.get("typ")] = zaehl.get(m.get("typ"), 0) + 1
+        return {"ok": True, "neu": len(neue), "treffer": len(mc["mails"]), "erkannt": zaehl, "assistent": True,
+                "neueste": L._neueste_mail(mc["mails"], self._tz()), "neu_neueste": L._neueste_mail(neue, self._tz())}
+
+    async def _async_alle_ueber_assistent(self) -> dict:
+        """Alle Dexcom-, Support- und DHL-Mails seit gmail_ab über den peBs Assistenten neu lesen und erkennen."""
+        mc = self.mails
+        erg = await self._assistent("postfach_lesen", {
+            "suche": mail.GMAIL_SUCHE, "absender": list(mail.IMAP_ABSENDER), "ab": self._mails_ab().isoformat(),
+            "max": 200, "text_len": 8000})
+        if not erg.get("ok"):
+            mc["fehler"] = str(erg.get("fehler") or "Postfach im peBs Assistenten nicht erreichbar")[:250]
+            _LOGGER.warning("Dexcom: %s", mc["fehler"])
+            self.veroeffentlichen()
+            return {"ok": False, "fehler": mc["fehler"]}
+        tz = self._tz()
+        gelesen = {}
+        for roh in erg.get("mails") or []:
+            m = self._mail_erkennen(roh, tz)
+            if m is not None:
+                gelesen[m["uid"]] = m
+        async with self._mail_sperre:
+            mc["mails"] = gelesen
+            mc["erkennung"] = L.ERKENNUNG
+            mc["stand"] = L._iso(dt_util.now())
+            mc["treffer"] = len(erg.get("uids") or gelesen)
+            mc["fehler"] = ""
+            await self._async_mails_speichern()
+        await self.async_geaendert()
+        zaehl: dict[str, int] = {}
+        for m in gelesen.values():
+            zaehl[m.get("typ")] = zaehl.get(m.get("typ"), 0) + 1
+        return {"ok": True, "neu": len(gelesen), "treffer": mc["treffer"], "erkannt": zaehl, "assistent": True,
+                "neueste": L._neueste_mail(mc["mails"], tz), "neu_neueste": L._neueste_mail(gelesen, tz)}
+
+    @staticmethod
+    def _mail_erkennen(roh: Any, tz) -> dict | None:
+        """Mail vom peBs Assistenten ({uid, datum, von, betreff, text}) erkennen – Links stehen dort als
+        „[Link: domain]“ im Text, der eigene Abruf lässt sie weg."""
+        if not isinstance(roh, dict) or not str(roh.get("uid") or "").strip():
+            return None
+        text = re.sub(r"\s*\[Link: [^\]]*\]", "", str(roh.get("text") or ""))
+        return L._mail_lesen({"uid": str(roh["uid"]).strip(), "datum": roh.get("datum") or "",
+                              "von": str(roh.get("von") or ""), "betreff": str(roh.get("betreff") or ""),
+                              "text": text[:8000]}, tz)
 
     async def _async_imap_ereignis(self, event: Event) -> None:
         """Neue Mail laut IMAP-Integration: eine Minute später nachsehen (mehrere Mails → ein Lauf)."""
@@ -593,7 +690,7 @@ class DexcomKern:
         if hhmm == UHR_SICHERUNG:
             await self._async_sichern(jetzt.date().isoformat())
             await self._async_fotos_pflegen()
-        if hhmm in MAIL_ZEITEN and self.mail_quelle != MAIL_KEINE:
+        if hhmm in MAIL_ZEITEN and self.mail_quelle != MAIL_KEINE and not self.ueber_assistent:
             try:
                 await self.async_gmail()
                 await self.async_pruefen()
@@ -612,7 +709,9 @@ class DexcomKern:
         a = self._auswerten(jetzt)
         mc = self.mails
         return L._ausgabe(a, self.daten, {"stand": mc["stand"], "treffer": mc["treffer"], "mails": len(mc["mails"]),
-                                          "fehler": mc["fehler"], "neueste": L._neueste_mail(mc["mails"], self._tz())}, jetzt)
+                                          "fehler": mc["fehler"], "neueste": L._neueste_mail(mc["mails"], self._tz()),
+                                          "quelle": "assistent" if self.ueber_assistent else (
+                                              "keine" if self.mail_quelle == MAIL_KEINE else "eigen")}, jetzt)
 
     async def _dienst_sensor(self, p: dict) -> dict:
         foto = p.get("foto")
@@ -837,10 +936,23 @@ class DexcomKern:
         return {"ok": ok}
 
     async def _dienst_mails(self, p: dict) -> dict:
+        erkennen = p.get("erkennen") is True
+        if self.ueber_assistent:
+            liste = [u.strip() for u in str(p.get("uids") or "").split(",") if u.strip()]
+            erg = await self._assistent("postfach_lesen", {
+                "suche": str(p.get("suche") or "") or mail.GMAIL_SUCHE, "absender": list(mail.IMAP_ABSENDER),
+                "ab": self._mails_ab().isoformat(), "max": int(p.get("max_n") or 40),
+                "text_len": 8000 if erkennen else int(p.get("text_len") or 200), "uids": liste})
+            if not erg.get("ok"):
+                return {"ok": False, "fehler": erg.get("fehler") or "Postfach nicht erreichbar"}
+            mails = erg.get("mails") or []
+            if erkennen:
+                mails = [x for x in (self._mail_erkennen(m, self._tz()) for m in mails) if x is not None]
+            return {"ok": True, "treffer": len(erg.get("uids") or []), "ordner": erg.get("ordner"),
+                    "gmail": erg.get("gmail"), "mails": mails, "assistent": True}
         z = self.zugang()
         if z is None:
             return {"ok": False, "fehler": "Kein Postfach eingerichtet."}
-        erkennen = p.get("erkennen") is True
         liste = [u.strip() for u in str(p.get("uids") or "").split(",") if u.strip()]
         text_len = int(p.get("text_len") or 0) if not erkennen else 8000
         try:
@@ -849,3 +961,36 @@ class DexcomKern:
         except Exception as exc:  # noqa: BLE001
             return {"ok": False, "fehler": "Postfach nicht erreichbar: " + str(exc)[:150]}
         return {"ok": True, "treffer": len(r["uids"]), "ordner": r["ordner"], "gmail": r["gmail"], "mails": list(r["neu"].values())}
+
+    async def _dienst_mails_uebernehmen(self, p: dict) -> dict:
+        """peBs Assistent: Mails aus seinem Postfach (Regel „dexcom“, Vorschlag von Claude oder von Hand zugeordnet)
+        erkennen und übernehmen. Antwort je UID: typ („andere“ = ohne Bedeutung für den Bestand) und ein kurzer
+        Text für die Anzeige dort."""
+        roh = p.get("mails") if isinstance(p.get("mails"), list) else []
+        tz = self._tz()
+        antwort: dict[str, dict] = {}
+        geaendert = 0
+        async with self._mail_sperre:
+            mc = self.mails
+            for x in roh[:200]:
+                m = self._mail_erkennen(x, tz)
+                if m is None:
+                    continue
+                antwort[m["uid"]] = {"typ": m.get("typ") or "andere", "text": L._mail_kurz(m)}
+                if mc["mails"].get(m["uid"]) != m:
+                    mc["mails"][m["uid"]] = m
+                    geaendert += 1
+            if geaendert:
+                mc["stand"] = L._iso(dt_util.now())
+                mc["treffer"] = len(mc["mails"])
+                mc["fehler"] = ""
+                await self._async_mails_speichern()
+        if geaendert:
+            await self.async_geaendert()
+            try:
+                await self.async_pruefen()
+            except Exception as exc:  # noqa: BLE001
+                _LOGGER.warning("Dexcom: Prüfung nach Mails vom Assistenten: %s", exc)
+        erkannt = sum(1 for x in antwort.values() if x["typ"] != "andere")
+        return {"ok": True, "mails": antwort, "neu": geaendert,
+                "text": f"{erkannt} von {len(antwort)} Mails erkannt" if antwort else "keine Mails übergeben"}

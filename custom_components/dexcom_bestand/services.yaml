@@ -354,3 +354,10 @@ mails:
     erkennen:
       selector:
         boolean:
+
+mails_uebernehmen:
+  fields:
+    mails:
+      required: true
+      selector:
+        object:

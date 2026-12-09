@@ -9,7 +9,7 @@
           "mails_ab": "Mails berücksichtigen ab"
         },
         "data_description": {
-          "mail": "Eine vorhandene IMAP-Integration, eigene Zugangsdaten (z. B. Gmail mit App-Passwort) oder ohne Postfach.",
+          "mail": "Über den peBs Assistenten (empfohlen, wenn er ein Postfach hat – er gibt die Dexcom-Mails gleich weiter), eine vorhandene IMAP-Integration, eigene Zugangsdaten oder ohne Postfach.",
           "mails_ab": "Ältere Mails werden nicht gelesen. Ein Jahr zurück reicht für Lieferungen und Folgerezept."
         }
       },
@@ -63,7 +63,8 @@
     "error": {
       "pyscript_aktiv": "Die Pyscript-Fassung (pyscript/dexcom.py) läuft noch. Bitte die Datei zuerst entfernen oder umbenennen, sonst schreiben beide in dieselben Daten.",
       "anmeldung": "Anmeldung fehlgeschlagen – Benutzer und Passwort prüfen (bei Gmail ein App-Passwort verwenden).",
-      "verbindung": "Der Server ist nicht erreichbar oder der Ordner fehlt – Server, Port und Ordner prüfen."
+      "verbindung": "Der Server ist nicht erreichbar oder der Ordner fehlt – Server, Port und Ordner prüfen.",
+      "assistent": "Der peBs Assistent (ab 1.20.0) ist nicht eingerichtet – dort zuerst ein Postfach wählen oder hier eine andere Quelle nehmen."
     },
     "abort": {
       "already_configured": "Dexcom Sensorbestand ist schon eingerichtet.",
@@ -87,7 +88,7 @@
           "link": "Seite, die Benachrichtigungen öffnen"
         },
         "data_description": {
-          "mail": "Eine vorhandene IMAP-Integration, eigene Zugangsdaten oder ohne Postfach.",
+          "mail": "Über den peBs Assistenten (empfohlen, wenn er ein Postfach hat – er gibt die Dexcom-Mails gleich weiter), eine vorhandene IMAP-Integration, eigene Zugangsdaten oder ohne Postfach.",
           "sensorende": "Zeitstempel-Sensor mit dem Ende der laufenden Sensorsitzung (z. B. von Sugar Sense). Leer = keine automatische Erkennung.",
           "transmitter_ende": "Zeitstempel-Sensor mit dem Ende des laufenden G6-Transmitters (z. B. aus YourLoops/DBLG1). Springt er, wird ein neuer Transmitter automatisch eingetragen. Leer = von Hand in der Karte.",
           "transmitter_id": "Entität mit der Seriennummer des Transmitters (Attribut transmitter_id oder Zustand).",
@@ -112,7 +113,8 @@
     },
     "error": {
       "anmeldung": "Anmeldung fehlgeschlagen – Benutzer und Passwort prüfen (bei Gmail ein App-Passwort verwenden).",
-      "verbindung": "Der Server ist nicht erreichbar oder der Ordner fehlt – Server, Port und Ordner prüfen."
+      "verbindung": "Der Server ist nicht erreichbar oder der Ordner fehlt – Server, Port und Ordner prüfen.",
+      "assistent": "Der peBs Assistent (ab 1.20.0) ist nicht eingerichtet – dort zuerst ein Postfach wählen oder hier eine andere Quelle nehmen."
     }
   },
   "services": {
@@ -537,6 +539,16 @@
         "zeit": {
           "name": "Zeitpunkt",
           "description": "Bei zaehlen: Zeitpunkt der Zählung (Standard jetzt)."
+        }
+      }
+    },
+    "mails_uebernehmen": {
+      "name": "Mails vom peBs Assistenten übernehmen",
+      "description": "Für den peBs Assistenten: Mails aus seinem Postfach ({\"mails\": [{uid, datum, von, betreff, text}]}) erkennen und übernehmen. Antwort je UID: typ („andere“ = ohne Bedeutung) und ein kurzer Text.",
+      "fields": {
+        "mails": {
+          "name": "Mails",
+          "description": "Liste mit uid, datum, von, betreff, text."
         }
       }
     }
