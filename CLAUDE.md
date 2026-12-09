@@ -15,8 +15,10 @@
 
 - Quelle `assistent` (`const.MAIL_ASSISTENT`): Der peBs Assistent (Repo peBs-Assistent, ab 1.20.0) liest das Postfach
   und ruft für passende Mails `dexcom_bestand.mails_uebernehmen` auf (`{"mails": [{uid, datum, von, betreff, text,
-  id}]}` → `{"ok", "mails": {uid: {typ, text}}, "neu"}`; `typ` „andere“ = nicht erkannt). Links stehen dort im Text als
-  „[Link: domain]“ – `_mail_erkennen` nimmt sie heraus, bevor `logik._mail_lesen` erkennt.
+  id}]}` → `{"ok", "mails": {uid: {typ, text}}, "neu"}`; `typ` „andere“ = nicht erkannt). Der Text kommt in der Textart
+  „einfach“ (Assistent: `mail_logik.text_einfach`, eine Kopie von `mail._text_aus` hier) – ändert sich `_text_aus`,
+  dort mitziehen, sonst erkennt die Logik Mails über den Assistenten anders. `_mail_erkennen` nimmt zur Sicherheit
+  „[Link: domain]“ (Textart des Assistenten) heraus.
 - „Jetzt prüfen“ ruft `pebs_assistent.mails_abrufen` (ohne `_mail_sperre`, sonst warten beide aufeinander), „Alle neu
   einlesen“ und eine geänderte `ERKENNUNG` `pebs_assistent.postfach_lesen` mit `mail.GMAIL_SUCHE`, `IMAP_ABSENDER` und
   `gmail_ab`. Ändern sich diese Dienste, ihre Felder oder Antworten, im Assistenten (`mails.py`, `const.MAIL_ZIELE`,

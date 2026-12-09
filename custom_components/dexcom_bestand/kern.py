@@ -515,7 +515,7 @@ class DexcomKern:
         mc = self.mails
         erg = await self._assistent("postfach_lesen", {
             "suche": mail.GMAIL_SUCHE, "absender": list(mail.IMAP_ABSENDER), "ab": self._mails_ab().isoformat(),
-            "max": 200, "text_len": 8000})
+            "max": 200, "text_len": 8000, "textart": "einfach"})  # Text wie der eigene Abruf (mail._text_aus)
         if not erg.get("ok"):
             mc["fehler"] = str(erg.get("fehler") or "Postfach im peBs Assistenten nicht erreichbar")[:250]
             _LOGGER.warning("Dexcom: %s", mc["fehler"])
@@ -942,7 +942,7 @@ class DexcomKern:
             erg = await self._assistent("postfach_lesen", {
                 "suche": str(p.get("suche") or "") or mail.GMAIL_SUCHE, "absender": list(mail.IMAP_ABSENDER),
                 "ab": self._mails_ab().isoformat(), "max": int(p.get("max_n") or 40),
-                "text_len": 8000 if erkennen else int(p.get("text_len") or 200), "uids": liste})
+                "text_len": 8000 if erkennen else int(p.get("text_len") or 200), "uids": liste, "textart": "einfach"})
             if not erg.get("ok"):
                 return {"ok": False, "fehler": erg.get("fehler") or "Postfach nicht erreichbar"}
             mails = erg.get("mails") or []
