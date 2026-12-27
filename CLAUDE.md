@@ -1,5 +1,14 @@
 # Hinweise für Claude
 
+## Abgelöst durch peBs Medikamente (Dezember 2026)
+
+- Seit peBs Medikamente 1.1.0 (Repo peBs-ha-medikamenten-verwaltung-einnahmeplan, Ordner
+  `custom_components/pebs_medikamente/dexcom/`) ist die Dexcom-Verwaltung ein Teil davon – mit denselben Daten
+  (`<config>/dexcom/`), Sensor-IDs, Karte `custom:dexcom-karte` und Diensten als `pebs_medikamente.dexcom_*`.
+- Dieses Repo wird nicht weiterentwickelt: Änderungen und Fehlerbehebungen nur noch in peBs Medikamente. Der Stand hier
+  (1.10.1) ist dort die Vorlage für `dexcom/logik.py`, `mail.py`, `speicher.py` und `kern.py`.
+- Umzug einer bestehenden Installation: README von peBs Medikamente, Abschnitt „Umzug von peBs Dexcom Sensorbestand“.
+
 ## Versionsnummern und Releases
 
 - Jede Änderung an `custom_components/` bekommt eine neue Versionsnummer `x.y.z`: Fehlerbehebung → z, neue Funktion → y, große Umstellung → x.

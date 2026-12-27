@@ -1,5 +1,13 @@
 # Dexcom Sensorbestand für Home Assistant
 
+> **Abgelöst:** Seit [peBs Medikamente](https://github.com/bryce2071/peBs-ha-medikamenten-verwaltung-einnahmeplan)
+> 1.1.0 (Dezember 2026) gehört die Dexcom-Verwaltung dorthin – mit denselben Daten, Sensoren und derselben Karte.
+> Dieses Repository wird nicht weiterentwickelt. Wie du umziehst, steht im README von peBs Medikamente unter
+> „Umzug von peBs Dexcom Sensorbestand“.
+>
+> *English: Superseded by peBs Medikamente 1.1.0 (December 2026), which contains this Dexcom sensor management with the
+> same data, sensors and card. This repository is no longer developed.*
+
 Behält deine Dexcom-CGM-Sensoren im Blick: wie viele noch im Haus sind, wie lange der aktuelle
 Sensor läuft, wann die nächste Lieferung kommt, welche Reklamation noch auf Ersatz wartet und wann
 das Folgerezept fällig ist. Lieferungen, Versand, DHL-Meldungen und Support-Fälle liest die
