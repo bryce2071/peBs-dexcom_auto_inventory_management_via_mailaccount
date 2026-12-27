@@ -32,3 +32,13 @@
   einlesen“ und eine geänderte `ERKENNUNG` `pebs_assistent.postfach_lesen` mit `mail.GMAIL_SUCHE`, `IMAP_ABSENDER` und
   `gmail_ab`. Ändern sich diese Dienste, ihre Felder oder Antworten, im Assistenten (`mails.py`, `const.MAIL_ZIELE`,
   `mail_logik.dexcom_passt`) mitziehen – und umgekehrt.
+
+## Veröffentlichung: Lizenz, Haftungsausschluss, keine echten Daten
+
+Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgelegt):
+
+- Lizenz MIT (Datei `LICENSE`). Die README endet mit dem Abschnitt „Haftungsausschluss“ (privates Hobbyprojekt,
+  kostenlos und ohne Gewähr, Nutzung auf eigene Gefahr, darunter eine englische Zeile) – beim Überarbeiten der
+  README stehen lassen.
+- Tests, Beispiele und Kommentare nur mit erfundenen Namen und Orten (z. B. „Musterstadt“): keine echten Namen,
+  Adressen, Koordinaten, Kennzeichen, Vertrags- oder Versichertennummern, Zugangsdaten oder Messwerte.
