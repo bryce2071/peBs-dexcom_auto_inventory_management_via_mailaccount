@@ -12,7 +12,7 @@ Behält deine Dexcom-CGM-Sensoren im Blick: wie viele noch im Haus sind, wie lan
 Sensor läuft, wann die nächste Lieferung kommt, welche Reklamation noch auf Ersatz wartet und wann
 das Folgerezept fällig ist. Lieferungen, Versand, DHL-Meldungen und Support-Fälle liest die
 Integration selbst aus deinem Postfach – nur lesend – oder bekommt sie vom
-[peBs Assistenten](https://github.com/bryce2071/peBs-Assistent), der alle eingehenden Mails ansieht.
+[peBs Assistenten](https://github.com/bryce2071/peBs-ha-assistent), der alle eingehenden Mails ansieht.
 
 *English: Keeps track of your Dexcom CGM sensors in Home Assistant – stock, current sensor, deliveries
 (read from your mailbox), complaints/replacements and prescription reminders. German user interface;
@@ -77,7 +77,7 @@ mail recognition is tuned to German Dexcom, Dexcom webshop and DHL mails.*
 ## Installation
 
 1. **Einstellungen → Marketplace → Über Link hinzufügen** und
-   `https://github.com/bryce2071/peBs-dexcom_auto_inventory_management_via_mailaccount` eintragen (Typ
+   `https://github.com/bryce2071/peBs-ha-dexcom-lieferungen-mailauswertung` eintragen (Typ
    *Integration*), dann **peBs Dexcom Sensorbestand** installieren und Home Assistant neu starten.
 2. **Einstellungen → Geräte & Dienste → Integration hinzufügen → Dexcom Sensorbestand**.
 3. Der Einrichtungsdialog fragt alles Nötige ab:
@@ -100,7 +100,7 @@ welche Meldungen kommen, Ruhezeit, Vorlauf, Aufbewahrung der Fotos, Inventur) st
 
 ### Über den peBs Assistenten
 
-Hat der [peBs Assistent](https://github.com/bryce2071/peBs-Assistent) ein Postfach (dort Einstellungen ›
+Hat der [peBs Assistent](https://github.com/bryce2071/peBs-ha-assistent) ein Postfach (dort Einstellungen ›
 E-Mail-Postfach), sieht er alle eingehenden Mails alle 10 Minuten und bei jeder neuen Mail an. Mails von Dexcom, dem
 Dexcom-Support und DHL-Mails zu Dexcom-Sendungen gibt er sofort an diese Integration weiter (Dienst
 `dexcom_bestand.mails_uebernehmen`) – ohne Claude, und in seinem Reiter „E-Mails“ steht, was hier erkannt wurde.
